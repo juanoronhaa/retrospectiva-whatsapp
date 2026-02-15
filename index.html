@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>Retrospectiva WhatsApp – Wrapped 💚</title>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#0f2027; --card:rgba(0,0,0,.55); --txt:#fff; --acc:#00e676;
+    }
+    [data-theme="light"]{
+      --bg:#f4f7fb; --card:#fff; --txt:#111; --acc:#00b894;
+    }
+    body{margin:0;font-family:system-ui,Arial;background:linear-gradient(135deg,var(--bg),#203a43,#2c5364);color:var(--txt);}
+    .screen{display:none;min-height:100vh;padding:40px;text-align:center;animation:fade .6s ease}
+    .screen.active{display:block}
+    .card{max-width:980px;margin:auto;background:var(--card);border-radius:20px;padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+    button{background:var(--acc);border:0;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:700}
+    .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+    .highlight{background:rgba(255,255,255,.1);padding:12px;border-left:4px solid var(--acc);border-radius:8px;margin:10px 0;text-align:left}
+    .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:12px}
+    .gallery img{width:100%;border-radius:10px}
+    canvas{background:#fff;border-radius:10px;padding:8px}
+    @keyframes fade{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .muted{opacity:.8}
+    audio{width:100%;margin-top:10px}
+    .pill{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.15)}
+  </style>
+</head>
+<body data-theme="dark">
+
+<div class="screen active" id="s0">
+  <div class="card">
+    <h1>📜 Retrospectiva do WhatsApp</h1>
+    <p class="muted">Anexe o ZIP exportado da conversa.</p>
+    <input type="file" id="zipInput" accept=".zip" />
+    <div class="row">
+      <button onclick="toggleTheme()">Tema claro/escuro</button>
+      <button onclick="setLock()">Ativar senha</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="s1">
+  <div class="card" id="printArea">
+    <div class="topbar">
+      <h2>✨ Resumo</h2>
+      <div class="row">
+        <span class="pill" id="yearsPill"></span>
+        <span class="pill" id="msgsPill"></span>
+      </div>
+    </div>
+    <div id="resumo"></div>
+    <audio id="bgm" controls loop>
+      <source src="https://cdn.pixabay.com/download/audio/2022/10/12/audio_6f4d5f5f33.mp3?filename=warm-sunset-ambient-111085.mp3" type="audio/mpeg">
+    </audio>
+    <div class="row">
+      <button onclick="next()">Continuar →</button>
+      <button onclick="exportPDF()">Exportar PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="s2">
+  <div class="card">
+    <h2>📊 Mensagens por mês</h2>
+    <canvas id="chart"></canvas>
+    <button onclick="next()">Continuar →</button>
+  </div>
+</div>
+
+<div class="screen" id="s3">
+  <div class="card">
+    <h2>😂 Risadas & ❤️ Carinho</h2>
+    <div id="fun"></div>
+    <button onclick="next()">Continuar →</button>
+  </div>
+</div>
+
+<div class="screen" id="s4">
+  <div class="card">
+    <h2>🧠 Clima emocional</h2>
+    <div id="sentimento"></div>
+    <button onclick="next()">Continuar →</button>
+  </div>
+</div>
+
+<div class="screen" id="s5">
+  <div class="card">
+    <h2>📖 Capítulos por ano</h2>
+    <div id="anos"></div>
+    <button onclick="next()">Continuar →</button>
+  </div>
+</div>
+
+<div class="screen" id="s6">
+  <div class="card">
+    <h2>🖼️ Galeria</h2>
+    <div class="gallery" id="gallery"></div>
+    <button onclick="next()">Finalizar →</button>
+  </div>
+</div>
+
+<div class="screen" id="s7">
+  <div class="card">
+    <h2>🎁 Fim</h2>
+    <p>Guarda isso. É memória pura.</p>
+  </div>
+</div>
+
+<script>
+let i=0, screens=[...document.querySelectorAll(".screen")];
+function next(){ screens[i].classList.remove("active"); i++; screens[i].classList.add("active"); }
+function toggleTheme(){ document.body.dataset.theme = document.body.dataset.theme==="light"?"dark":"light"; }
+function setLock(){
+  const p = prompt("Defina uma senha (opcional):");
+  if(!p) return;
+  const ok = prompt("Confirme a senha:");
+  if(ok!==p) return alert("Senha não confere.");
+  sessionStorage.setItem("lock", p);
+  alert("Senha ativada para esta sessão.");
+}
+if(sessionStorage.getItem("lock")){
+  const inpt = prompt("Digite a senha para abrir:");
+  if(inpt!==sessionStorage.getItem("lock")) document.body.innerHTML="<h1>Acesso negado</h1>";
+}
+
+document.getElementById("zipInput").addEventListener("change", async e=>{
+  const zip = await JSZip.loadAsync(e.target.files[0]);
+  const txt = Object.keys(zip.files).find(n=>n.endsWith(".txt"));
+  const text = await zip.files[txt].async("string");
+  const lines = text.split("\n").filter(Boolean);
+
+  let total=0, dates=[], perMonth={}, perYear={}, ris=0, car=0, pos=0, neg=0;
+  const carinho=["amor","vida","linda","lindo","bb","bebê","saudade","te amo","amo você","meu bem"];
+  const positivos=["bom","ótimo","feliz","amo","maravilhoso","saudade","obrigado","legal"];
+  const negativos=["triste","raiva","odeio","chato","cansado","droga","merda","péssimo"];
+
+  for(const l of lines){
+    const m=l.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4}),\s(\d{2}:\d{2})\s-\s(.*?):\s(.*)$/);
+    if(!m) continue;
+    total++;
+    const d=new Date(m[1].split("/").reverse().join("-")); dates.push(d);
+    const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    perMonth[ym]=(perMonth[ym]||0)+1;
+    perYear[d.getFullYear()] = (perYear[d.getFullYear()]||0)+1;
+
+    const msg=m[4].toLowerCase();
+    if(msg.includes("kk")||msg.includes("haha")||msg.includes("rs")) ris++;
+    carinho.forEach(p=>{ if(msg.includes(p)) car++; });
+    positivos.forEach(p=>{ if(msg.includes(p)) pos++; });
+    negativos.forEach(p=>{ if(msg.includes(p)) neg++; });
+  }
+
+  const first=new Date(Math.min(...dates)), last=new Date(Math.max(...dates));
+  const days=Math.ceil((last-first)/(1000*60*60*24));
+  document.getElementById("yearsPill").textContent=`${first.getFullYear()}–${last.getFullYear()}`;
+  document.getElementById("msgsPill").textContent=`${total} msgs`;
+  document.getElementById("resumo").innerHTML=`
+    <div class="highlight">📅 Início: <b>${first.toLocaleDateString()}</b></div>
+    <div class="highlight">📆 Fim: <b>${last.toLocaleDateString()}</b></div>
+    <div class="highlight">🕒 Dias de conversa: <b>${days}</b></div>
+    <div class="highlight">💬 Total: <b>${total}</b></div>
+  `;
+
+  new Chart(document.getElementById("chart"),{
+    type:"line",
+    data:{ labels:Object.keys(perMonth), datasets:[{label:"Mensagens", data:Object.values(perMonth)}] }
+  });
+
+  document.getElementById("fun").innerHTML=`
+    <div class="highlight">😂 Risadas detectadas: <b>${ris}</b></div>
+    <div class="highlight">❤️ Palavras carinhosas: <b>${car}</b></div>
+  `;
+  document.getElementById("sentimento").innerHTML=`
+    <div class="highlight">🙂 Positivas: <b>${pos}</b></div>
+    <div class="highlight">🙁 Negativas: <b>${neg}</b></div>
+  `;
+
+  document.getElementById("anos").innerHTML = Object.entries(perYear)
+    .map(([y,c])=>`<div class="highlight"><b>${y}</b>: ${c} mensagens</div>`).join("");
+
+  const gallery=document.getElementById("gallery");
+  Object.keys(zip.files).forEach(async n=>{
+    if(n.match(/\.(jpg|jpeg|png|webp)$/i)){
+      const blob=await zip.files[n].async("blob");
+      const url=URL.createObjectURL(blob);
+      const img=document.createElement("img"); img.src=url; gallery.appendChild(img);
+    }
+  });
+
+  next();
+});
+
+async function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const canvas = await html2canvas(document.getElementById("printArea"));
+  const img = canvas.toDataURL("image/png");
+  const pdf = new jsPDF("p","mm","a4");
+  const w = 190, h = canvas.height * w / canvas.width;
+  pdf.addImage(img,"PNG",10,10,w,h);
+  pdf.save("retrospectiva-whatsapp.pdf");
+}
+</script>
+</body>
+</html>
